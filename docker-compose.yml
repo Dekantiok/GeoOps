@@ -19,5 +19,22 @@ services:
       timeout: 5s
       retries: 5
 
+  django:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: geoops_django
+    restart: unless-stopped
+    env_file:
+      - .env
+    volumes:
+      - ./backend:/app
+    ports:
+      - "8000:8000"
+    depends_on:
+      postgis:
+        condition: service_healthy
+    command: python manage.py runserver 0.0.0.0:8000
+
 volumes:
   postgis_data:
