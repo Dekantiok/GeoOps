@@ -39,6 +39,7 @@ INSTALLED_APPS = [
     "apps.core",
     "apps.organizations",
     "apps.projects",
+    "apps.surveys",
 ]
 
 MIDDLEWARE = [
