@@ -7,22 +7,15 @@ import VectorSource from "ol/source/Vector";
 import Feature from "ol/Feature";
 import Point from "ol/geom/Point";
 import { fromLonLat, toLonLat } from "ol/proj";
-import { Circle as CircleStyle, Fill, Stroke, Style } from "ol/style";
+import type { FeatureLike } from "ol/Feature";
 
 import { useGeoOpsStore } from "../../app/store";
 import { LAYER_IDS } from "../layers/types";
 import type { ControlPointCollection } from "../../types/api";
 import { createBasemapLayer } from "./basemaps";
+import { BASE_POINT_STYLE, SELECTED_POINT_STYLE } from "./styles";
 
 const ABUJA_CENTER = fromLonLat([7.4913, 9.0579]);
-
-const POINT_STYLE = new Style({
-  image: new CircleStyle({
-    radius: 6,
-    fill: new Fill({ color: "#e63946" }),
-    stroke: new Stroke({ color: "#ffffff", width: 2 }),
-  }),
-});
 
 export default function MapView({
   collection,
@@ -41,6 +34,8 @@ export default function MapView({
     (s) => s.layers[LAYER_IDS.CONTROL_POINTS],
   );
   const basemap = useGeoOpsStore((s) => s.basemap);
+  const selectedFeature = useGeoOpsStore((s) => s.selectedFeature);
+  const selectFeature = useGeoOpsStore((s) => s.selectFeature);
 
   useEffect(() => {
     if (!containerRef.current) return;
@@ -48,7 +43,15 @@ export default function MapView({
     const source = new VectorSource();
     sourceRef.current = source;
 
-    const vectorLayer = new VectorLayer({ source, style: POINT_STYLE });
+    const vectorLayer = new VectorLayer({
+      source,
+      style: (feature: FeatureLike) => {
+        const selectedId = useGeoOpsStore.getState().selectedFeature?.id ?? null;
+        return feature.getId() === selectedId
+          ? SELECTED_POINT_STYLE
+          : BASE_POINT_STYLE;
+      },
+    });
     vectorLayerRef.current = vectorLayer;
 
     const initialBasemap = createBasemapLayer(
@@ -83,6 +86,27 @@ export default function MapView({
     view.on("change:resolution", reportZoom);
     reportZoom();
 
+    // Feature selection on click.
+    map.on("singleclick", (evt) => {
+      let hit: FeatureLike | null = null;
+      map.forEachFeatureAtPixel(evt.pixel, (feature) => {
+        hit = feature;
+        return true;
+      });
+      if (hit) {
+        const f = hit as FeatureLike;
+        const id = f.getId();
+        if (typeof id === "number") {
+          selectFeature({
+            id,
+            properties: (f.getProperties() ?? {}) as Record<string, unknown>,
+          });
+        }
+      } else {
+        selectFeature(null);
+      }
+    });
+
     return () => {
       viewport.removeEventListener("mouseleave", clearCursor);
       map.setTarget(undefined);
@@ -91,7 +115,7 @@ export default function MapView({
       vectorLayerRef.current = null;
       basemapLayerRef.current = null;
     };
-  }, [setCursorLngLat, setZoom]);
+  }, [setCursorLngLat, setZoom, selectFeature]);
 
   // Populate features when the collection changes.
   useEffect(() => {
@@ -104,6 +128,14 @@ export default function MapView({
         geometry: new Point(fromLonLat(f.geometry.coordinates)),
         code: f.properties.code,
         name: f.properties.name,
+        elevation: f.properties.elevation,
+        horizontal_accuracy: f.properties.horizontal_accuracy,
+        vertical_accuracy: f.properties.vertical_accuracy,
+        description: f.properties.description,
+        project_code: f.properties.project_code,
+        created_by_username: f.properties.created_by_username,
+        created_at: f.properties.created_at,
+        updated_at: f.properties.updated_at,
       });
       feat.setId(f.id);
       return feat;
@@ -130,12 +162,16 @@ export default function MapView({
     newLayer.set("basemapId", basemap);
 
     const layers = map.getLayers();
-    // Basemap stays at index 0; overlays sit above it.
     layers.insertAt(0, newLayer);
     layers.remove(oldLayer);
 
     basemapLayerRef.current = newLayer;
   }, [basemap]);
+
+  // Redraw the vector layer when the selection changes.
+  useEffect(() => {
+    vectorLayerRef.current?.changed();
+  }, [selectedFeature]);
 
   return <div ref={containerRef} className="map" />;
 }

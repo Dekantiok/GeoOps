@@ -342,3 +342,32 @@ body,
   font-weight: 600;
   background: #e2e8f0;
 }
+
+/* ---------- Inspector list ---------- */
+
+.inspector-list {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.inspector-row {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+}
+
+.inspector-row dt {
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #64748b;
+}
+
+.inspector-row dd {
+  margin: 0;
+  font-size: 0.85rem;
+  color: #0f172a;
+  word-break: break-word;
+}
