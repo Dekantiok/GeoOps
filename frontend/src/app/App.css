@@ -299,3 +299,46 @@ body,
   min-width: 2.5rem;
   text-align: right;
 }
+
+/* ---------- Topbar dropdown ---------- */
+
+.topbar-dropdown {
+  position: relative;
+}
+
+.topbar-menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  margin: 0;
+  padding: 0.25rem 0;
+  list-style: none;
+  background: #ffffff;
+  color: #0f172a;
+  border: 1px solid #cbd5e1;
+  border-radius: 4px;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.15);
+  min-width: 180px;
+  z-index: 10;
+}
+
+.topbar-menu-item {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 0.4rem 0.75rem;
+  background: transparent;
+  border: none;
+  font-size: 0.85rem;
+  color: #0f172a;
+  cursor: pointer;
+}
+
+.topbar-menu-item:hover {
+  background: #f1f5f9;
+}
+
+.topbar-menu-item.is-active {
+  font-weight: 600;
+  background: #e2e8f0;
+}

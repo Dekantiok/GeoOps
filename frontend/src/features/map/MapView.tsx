@@ -3,7 +3,6 @@ import Map from "ol/Map";
 import View from "ol/View";
 import TileLayer from "ol/layer/Tile";
 import VectorLayer from "ol/layer/Vector";
-import OSM from "ol/source/OSM";
 import VectorSource from "ol/source/Vector";
 import Feature from "ol/Feature";
 import Point from "ol/geom/Point";
@@ -13,6 +12,7 @@ import { Circle as CircleStyle, Fill, Stroke, Style } from "ol/style";
 import { useGeoOpsStore } from "../../app/store";
 import { LAYER_IDS } from "../layers/types";
 import type { ControlPointCollection } from "../../types/api";
+import { createBasemapLayer } from "./basemaps";
 
 const ABUJA_CENTER = fromLonLat([7.4913, 9.0579]);
 
@@ -33,12 +33,14 @@ export default function MapView({
   const mapRef = useRef<Map | null>(null);
   const sourceRef = useRef<VectorSource | null>(null);
   const vectorLayerRef = useRef<VectorLayer<VectorSource> | null>(null);
+  const basemapLayerRef = useRef<TileLayer | null>(null);
 
   const setCursorLngLat = useGeoOpsStore((s) => s.setCursorLngLat);
   const setZoom = useGeoOpsStore((s) => s.setZoom);
   const controlPointsLayer = useGeoOpsStore(
     (s) => s.layers[LAYER_IDS.CONTROL_POINTS],
   );
+  const basemap = useGeoOpsStore((s) => s.basemap);
 
   useEffect(() => {
     if (!containerRef.current) return;
@@ -49,11 +51,16 @@ export default function MapView({
     const vectorLayer = new VectorLayer({ source, style: POINT_STYLE });
     vectorLayerRef.current = vectorLayer;
 
+    const initialBasemap = createBasemapLayer(
+      useGeoOpsStore.getState().basemap,
+    );
+    basemapLayerRef.current = initialBasemap;
+
     const view = new View({ center: ABUJA_CENTER, zoom: 13 });
 
     const map = new Map({
       target: containerRef.current,
-      layers: [new TileLayer({ source: new OSM() }), vectorLayer],
+      layers: [initialBasemap, vectorLayer],
       view,
     });
 
@@ -82,6 +89,7 @@ export default function MapView({
       mapRef.current = null;
       sourceRef.current = null;
       vectorLayerRef.current = null;
+      basemapLayerRef.current = null;
     };
   }, [setCursorLngLat, setZoom]);
 
@@ -103,13 +111,31 @@ export default function MapView({
     source.addFeatures(features);
   }, [collection]);
 
-  // Push visibility and opacity into the OpenLayers layer imperatively.
+  // Push visibility and opacity into the OpenLayers vector layer.
   useEffect(() => {
     const layer = vectorLayerRef.current;
     if (!layer) return;
     layer.setVisible(controlPointsLayer?.visible ?? true);
     layer.setOpacity(controlPointsLayer?.opacity ?? 1);
   }, [controlPointsLayer]);
+
+  // Swap the basemap when the store changes.
+  useEffect(() => {
+    const map = mapRef.current;
+    const oldLayer = basemapLayerRef.current;
+    if (!map || !oldLayer) return;
+    if (oldLayer.get("basemapId") === basemap) return;
+
+    const newLayer = createBasemapLayer(basemap);
+    newLayer.set("basemapId", basemap);
+
+    const layers = map.getLayers();
+    // Basemap stays at index 0; overlays sit above it.
+    layers.insertAt(0, newLayer);
+    layers.remove(oldLayer);
+
+    basemapLayerRef.current = newLayer;
+  }, [basemap]);
 
   return <div ref={containerRef} className="map" />;
 }
