@@ -36,5 +36,20 @@ services:
         condition: service_healthy
     command: python manage.py runserver 0.0.0.0:8000
 
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: geoops_frontend
+    restart: unless-stopped
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
+    ports:
+      - "5173:5173"
+    depends_on:
+      - django
+    command: npm run dev -- --host 0.0.0.0 --port 5173
+
 volumes:
   postgis_data:
