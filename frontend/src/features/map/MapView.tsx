@@ -11,6 +11,7 @@ import { fromLonLat, toLonLat } from "ol/proj";
 import { Circle as CircleStyle, Fill, Stroke, Style } from "ol/style";
 
 import { useGeoOpsStore } from "../../app/store";
+import { LAYER_IDS } from "../layers/types";
 import type { ControlPointCollection } from "../../types/api";
 
 const ABUJA_CENTER = fromLonLat([7.4913, 9.0579]);
@@ -31,9 +32,13 @@ export default function MapView({
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<Map | null>(null);
   const sourceRef = useRef<VectorSource | null>(null);
+  const vectorLayerRef = useRef<VectorLayer<VectorSource> | null>(null);
 
   const setCursorLngLat = useGeoOpsStore((s) => s.setCursorLngLat);
   const setZoom = useGeoOpsStore((s) => s.setZoom);
+  const controlPointsLayer = useGeoOpsStore(
+    (s) => s.layers[LAYER_IDS.CONTROL_POINTS],
+  );
 
   useEffect(() => {
     if (!containerRef.current) return;
@@ -41,10 +46,8 @@ export default function MapView({
     const source = new VectorSource();
     sourceRef.current = source;
 
-    const vectorLayer = new VectorLayer({
-      source,
-      style: POINT_STYLE,
-    });
+    const vectorLayer = new VectorLayer({ source, style: POINT_STYLE });
+    vectorLayerRef.current = vectorLayer;
 
     const view = new View({ center: ABUJA_CENTER, zoom: 13 });
 
@@ -56,19 +59,16 @@ export default function MapView({
 
     mapRef.current = map;
 
-    // Cursor telemetry: write lng/lat into the store on every mouse move.
     map.on("pointermove", (evt) => {
       if (evt.dragging) return;
       const [lng, lat] = toLonLat(evt.coordinate);
       setCursorLngLat([lng, lat]);
     });
 
-    // Cursor leaves map: clear the coordinate.
     const clearCursor = () => setCursorLngLat(null);
     const viewport = map.getViewport();
     viewport.addEventListener("mouseleave", clearCursor);
 
-    // Zoom telemetry: read the view zoom and push into the store.
     const reportZoom = () => {
       const z = view.getZoom();
       if (z !== undefined) setZoom(z);
@@ -81,9 +81,11 @@ export default function MapView({
       map.setTarget(undefined);
       mapRef.current = null;
       sourceRef.current = null;
+      vectorLayerRef.current = null;
     };
   }, [setCursorLngLat, setZoom]);
 
+  // Populate features when the collection changes.
   useEffect(() => {
     const source = sourceRef.current;
     if (!source) return;
@@ -100,6 +102,14 @@ export default function MapView({
     });
     source.addFeatures(features);
   }, [collection]);
+
+  // Push visibility and opacity into the OpenLayers layer imperatively.
+  useEffect(() => {
+    const layer = vectorLayerRef.current;
+    if (!layer) return;
+    layer.setVisible(controlPointsLayer?.visible ?? true);
+    layer.setOpacity(controlPointsLayer?.opacity ?? 1);
+  }, [controlPointsLayer]);
 
   return <div ref={containerRef} className="map" />;
 }

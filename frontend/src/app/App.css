@@ -255,3 +255,47 @@ body,
 .status-spacer {
   flex: 1;
 }
+
+/* ---------- Layer controls ---------- */
+
+.layer-label {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  cursor: pointer;
+  user-select: none;
+}
+
+.layer-label input[type="checkbox"] {
+  margin: 0;
+  cursor: pointer;
+}
+
+.layer-opacity {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 0.5rem;
+  align-items: center;
+  margin-top: 0.5rem;
+  padding-top: 0.5rem;
+  border-top: 1px dashed #e2e8f0;
+  font-size: 0.75rem;
+  color: #64748b;
+}
+
+.layer-opacity-label {
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.layer-opacity input[type="range"] {
+  width: 100%;
+  accent-color: #0f172a;
+}
+
+.layer-opacity-value {
+  font-variant-numeric: tabular-nums;
+  color: #334155;
+  min-width: 2.5rem;
+  text-align: right;
+}
