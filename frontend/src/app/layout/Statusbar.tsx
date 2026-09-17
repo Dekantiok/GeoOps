@@ -1,17 +1,37 @@
+import { useGeoOpsStore } from "../store";
+
+function formatCoord(value: number | null): string {
+  if (value === null) return "—";
+  return value.toFixed(6);
+}
+
+function formatZoom(zoom: number): string {
+  return zoom.toFixed(2);
+}
+
 export default function Statusbar() {
+  const cursorLngLat = useGeoOpsStore((s) => s.cursorLngLat);
+  const zoom = useGeoOpsStore((s) => s.zoom);
+
+  const [lng, lat] = cursorLngLat ?? [null, null];
+
   return (
     <footer className="statusbar">
       <span className="status-item">
-        <span className="status-label">Coords</span>
-        <span className="status-value">—</span>
+        <span className="status-label">Lat</span>
+        <span className="status-value">{formatCoord(lat)}</span>
+      </span>
+      <span className="status-item">
+        <span className="status-label">Lng</span>
+        <span className="status-value">{formatCoord(lng)}</span>
       </span>
       <span className="status-item">
         <span className="status-label">Zoom</span>
-        <span className="status-value">—</span>
+        <span className="status-value">{formatZoom(zoom)}</span>
       </span>
       <span className="status-item">
         <span className="status-label">CRS</span>
-        <span className="status-value">EPSG:3857</span>
+        <span className="status-value">EPSG:4326</span>
       </span>
       <span className="status-spacer" />
     </footer>
