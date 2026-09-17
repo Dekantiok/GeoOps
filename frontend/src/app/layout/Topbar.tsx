@@ -73,6 +73,7 @@ const TOOL_ORDER: ActiveTool[] = [
   "none",
   "measure-distance",
   "measure-area",
+  "draw-point",
 ];
 
 function ToolsMenu() {

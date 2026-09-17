@@ -15,3 +15,11 @@ export const SELECTED_POINT_STYLE = new Style({
     stroke: new Stroke({ color: "#ffffff", width: 3 }),
   }),
 });
+
+export const SKETCH_POINT_STYLE = new Style({
+  image: new CircleStyle({
+    radius: 6,
+    fill: new Fill({ color: "#16a34a" }),
+    stroke: new Stroke({ color: "#ffffff", width: 2 }),
+  }),
+});
