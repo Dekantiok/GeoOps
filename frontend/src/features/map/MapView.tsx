@@ -6,16 +6,44 @@ import VectorLayer from "ol/layer/Vector";
 import VectorSource from "ol/source/Vector";
 import Feature from "ol/Feature";
 import Point from "ol/geom/Point";
+import LineString from "ol/geom/LineString";
+import Polygon from "ol/geom/Polygon";
+import Draw from "ol/interaction/Draw";
 import { fromLonLat, toLonLat } from "ol/proj";
 import type { FeatureLike } from "ol/Feature";
+import { Circle as CircleStyle, Fill, Stroke, Style } from "ol/style";
 
 import { useGeoOpsStore } from "../../app/store";
 import { LAYER_IDS } from "../layers/types";
 import type { ControlPointCollection } from "../../types/api";
 import { createBasemapLayer } from "./basemaps";
 import { BASE_POINT_STYLE, SELECTED_POINT_STYLE } from "./styles";
+import {
+  toUTM32N,
+  lengthMeters,
+  areaSquareMeters,
+  formatDistance,
+  formatArea,
+} from "./measurement";
 
 const ABUJA_CENTER = fromLonLat([7.4913, 9.0579]);
+
+const MEASURE_STYLE = new Style({
+  fill: new Fill({ color: "rgba(37, 99, 235, 0.15)" }),
+  stroke: new Stroke({ color: "#2563eb", width: 2, lineDash: [6, 4] }),
+  image: new CircleStyle({
+    radius: 5,
+    fill: new Fill({ color: "#2563eb" }),
+    stroke: new Stroke({ color: "#ffffff", width: 2 }),
+  }),
+});
+
+function coordsOfGeometry(geom: LineString | Polygon): number[][] {
+  if (geom instanceof Polygon) {
+    return geom.getCoordinates()[0];
+  }
+  return geom.getCoordinates();
+}
 
 export default function MapView({
   collection,
@@ -28,6 +56,10 @@ export default function MapView({
   const vectorLayerRef = useRef<VectorLayer<VectorSource> | null>(null);
   const basemapLayerRef = useRef<TileLayer | null>(null);
 
+  const measureSourceRef = useRef<VectorSource | null>(null);
+  const measureLayerRef = useRef<VectorLayer<VectorSource> | null>(null);
+  const drawInteractionRef = useRef<Draw | null>(null);
+
   const setCursorLngLat = useGeoOpsStore((s) => s.setCursorLngLat);
   const setZoom = useGeoOpsStore((s) => s.setZoom);
   const controlPointsLayer = useGeoOpsStore(
@@ -36,7 +68,12 @@ export default function MapView({
   const basemap = useGeoOpsStore((s) => s.basemap);
   const selectedFeature = useGeoOpsStore((s) => s.selectedFeature);
   const selectFeature = useGeoOpsStore((s) => s.selectFeature);
+  const activeTool = useGeoOpsStore((s) => s.activeTool);
+  const setMeasurementReadout = useGeoOpsStore((s) => s.setMeasurementReadout);
 
+  // ------------------------------------------------------------------
+  // Create the map once.
+  // ------------------------------------------------------------------
   useEffect(() => {
     if (!containerRef.current) return;
 
@@ -54,6 +91,14 @@ export default function MapView({
     });
     vectorLayerRef.current = vectorLayer;
 
+    const measureSource = new VectorSource();
+    measureSourceRef.current = measureSource;
+    const measureLayer = new VectorLayer({
+      source: measureSource,
+      style: MEASURE_STYLE,
+    });
+    measureLayerRef.current = measureLayer;
+
     const initialBasemap = createBasemapLayer(
       useGeoOpsStore.getState().basemap,
     );
@@ -63,7 +108,7 @@ export default function MapView({
 
     const map = new Map({
       target: containerRef.current,
-      layers: [initialBasemap, vectorLayer],
+      layers: [initialBasemap, vectorLayer, measureLayer],
       view,
     });
 
@@ -86,8 +131,10 @@ export default function MapView({
     view.on("change:resolution", reportZoom);
     reportZoom();
 
-    // Feature selection on click.
+    // Feature selection on click. Disabled while a drawing tool is active,
+    // because the Draw interaction also listens on the map.
     map.on("singleclick", (evt) => {
+      if (useGeoOpsStore.getState().activeTool !== "none") return;
       let hit: FeatureLike | null = null;
       map.forEachFeatureAtPixel(evt.pixel, (feature) => {
         hit = feature;
@@ -109,15 +156,23 @@ export default function MapView({
 
     return () => {
       viewport.removeEventListener("mouseleave", clearCursor);
+      if (drawInteractionRef.current) {
+        map.removeInteraction(drawInteractionRef.current);
+        drawInteractionRef.current = null;
+      }
       map.setTarget(undefined);
       mapRef.current = null;
       sourceRef.current = null;
       vectorLayerRef.current = null;
       basemapLayerRef.current = null;
+      measureSourceRef.current = null;
+      measureLayerRef.current = null;
     };
   }, [setCursorLngLat, setZoom, selectFeature]);
 
-  // Populate features when the collection changes.
+  // ------------------------------------------------------------------
+  // Populate control point features when the collection changes.
+  // ------------------------------------------------------------------
   useEffect(() => {
     const source = sourceRef.current;
     if (!source) return;
@@ -143,7 +198,9 @@ export default function MapView({
     source.addFeatures(features);
   }, [collection]);
 
-  // Push visibility and opacity into the OpenLayers vector layer.
+  // ------------------------------------------------------------------
+  // Layer visibility and opacity.
+  // ------------------------------------------------------------------
   useEffect(() => {
     const layer = vectorLayerRef.current;
     if (!layer) return;
@@ -151,7 +208,9 @@ export default function MapView({
     layer.setOpacity(controlPointsLayer?.opacity ?? 1);
   }, [controlPointsLayer]);
 
-  // Swap the basemap when the store changes.
+  // ------------------------------------------------------------------
+  // Basemap swap.
+  // ------------------------------------------------------------------
   useEffect(() => {
     const map = mapRef.current;
     const oldLayer = basemapLayerRef.current;
@@ -168,10 +227,109 @@ export default function MapView({
     basemapLayerRef.current = newLayer;
   }, [basemap]);
 
+  // ------------------------------------------------------------------
   // Redraw the vector layer when the selection changes.
+  // ------------------------------------------------------------------
   useEffect(() => {
     vectorLayerRef.current?.changed();
   }, [selectedFeature]);
+
+  // ------------------------------------------------------------------
+  // Draw interaction for measurement tools.
+  // ------------------------------------------------------------------
+  useEffect(() => {
+    const map = mapRef.current;
+    const measureSource = measureSourceRef.current;
+    if (!map || !measureSource) return;
+
+    // Clear any previous interaction.
+    if (drawInteractionRef.current) {
+      map.removeInteraction(drawInteractionRef.current);
+      drawInteractionRef.current = null;
+    }
+    measureSource.clear();
+    setMeasurementReadout(null);
+
+    if (activeTool !== "measure-distance" && activeTool !== "measure-area") {
+      return;
+    }
+
+    const type = activeTool === "measure-distance" ? "LineString" : "Polygon";
+    const draw = new Draw({ source: measureSource, type });
+    drawInteractionRef.current = draw;
+    map.addInteraction(draw);
+
+    const updateReadout = (geom: LineString | Polygon | null) => {
+      if (!geom) {
+        setMeasurementReadout(null);
+        return;
+      }
+      const utm = toUTM32N(coordsOfGeometry(geom));
+      if (activeTool === "measure-distance") {
+        setMeasurementReadout(formatDistance(lengthMeters(utm)));
+      } else {
+        setMeasurementReadout(formatArea(areaSquareMeters(utm)));
+      }
+    };
+
+    draw.on("drawstart", (evt) => {
+      const geom = evt.feature.getGeometry();
+      updateReadout(geom as LineString | Polygon);
+    });
+
+    draw.on("drawend", (evt) => {
+      const geom = evt.feature.getGeometry();
+      updateReadout(geom as LineString | Polygon);
+    });
+
+    // Live readout while drawing.
+    measureSource.on("addfeature", () => {
+      const features = measureSource.getFeatures();
+      const last = features[features.length - 1];
+      if (!last) return;
+      updateReadout(last.getGeometry() as LineString | Polygon);
+    });
+
+    return () => {
+      if (drawInteractionRef.current) {
+        map.removeInteraction(drawInteractionRef.current);
+        drawInteractionRef.current = null;
+      }
+      setMeasurementReadout(null);
+    };
+  }, [activeTool, setMeasurementReadout]);
+
+  // ------------------------------------------------------------------
+  // Track geometry changes while drawing (live update on pointer move).
+  // ------------------------------------------------------------------
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+
+    const handlePointerMove = () => {
+      const draw = drawInteractionRef.current;
+      if (!draw) return;
+      const source = measureSourceRef.current;
+      if (!source) return;
+      const features = source.getFeatures();
+      const last = features[features.length - 1];
+      if (!last) return;
+      const geom = last.getGeometry();
+      if (!geom) return;
+      const utm = toUTM32N(coordsOfGeometry(geom as LineString | Polygon));
+      const tool = useGeoOpsStore.getState().activeTool;
+      if (tool === "measure-distance") {
+        setMeasurementReadout(formatDistance(lengthMeters(utm)));
+      } else if (tool === "measure-area") {
+        setMeasurementReadout(formatArea(areaSquareMeters(utm)));
+      }
+    };
+
+    map.on("pointermove", handlePointerMove);
+    return () => {
+      map.un("pointermove", handlePointerMove);
+    };
+  }, [setMeasurementReadout]);
 
   return <div ref={containerRef} className="map" />;
 }

@@ -1,8 +1,25 @@
 import { useEffect, useRef, useState } from "react";
 
-import { useGeoOpsStore } from "../store";
+import { useGeoOpsStore, type ActiveTool } from "../store";
 import type { BasemapId } from "../../features/map/basemaps";
 import { BASEMAP_LABELS } from "../../features/map/basemaps";
+
+function useClickOutside(
+  ref: React.RefObject<HTMLDivElement | null>,
+  onOutside: () => void,
+  enabled: boolean,
+) {
+  useEffect(() => {
+    if (!enabled) return;
+    function handle(evt: MouseEvent) {
+      if (ref.current && !ref.current.contains(evt.target as Node)) {
+        onOutside();
+      }
+    }
+    document.addEventListener("mousedown", handle);
+    return () => document.removeEventListener("mousedown", handle);
+  }, [ref, onOutside, enabled]);
+}
 
 function BasemapMenu() {
   const [open, setOpen] = useState(false);
@@ -11,24 +28,7 @@ function BasemapMenu() {
   const basemap = useGeoOpsStore((s) => s.basemap);
   const setBasemap = useGeoOpsStore((s) => s.setBasemap);
 
-  useEffect(() => {
-    if (!open) return;
-    function handleClickOutside(evt: MouseEvent) {
-      if (
-        wrapperRef.current &&
-        !wrapperRef.current.contains(evt.target as Node)
-      ) {
-        setOpen(false);
-      }
-    }
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, [open]);
-
-  function choose(id: BasemapId) {
-    setBasemap(id);
-    setOpen(false);
-  }
+  useClickOutside(wrapperRef, () => setOpen(false), open);
 
   return (
     <div className="topbar-dropdown" ref={wrapperRef}>
@@ -47,9 +47,66 @@ function BasemapMenu() {
                 type="button"
                 role="menuitem"
                 className={`topbar-menu-item${id === basemap ? " is-active" : ""}`}
-                onClick={() => choose(id)}
+                onClick={() => {
+                  setBasemap(id);
+                  setOpen(false);
+                }}
               >
                 {BASEMAP_LABELS[id]}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+const TOOL_LABELS: Record<ActiveTool, string> = {
+  none: "None",
+  "measure-distance": "Measure distance",
+  "measure-area": "Measure area",
+  "draw-point": "Draw point",
+};
+
+const TOOL_ORDER: ActiveTool[] = [
+  "none",
+  "measure-distance",
+  "measure-area",
+];
+
+function ToolsMenu() {
+  const [open, setOpen] = useState(false);
+  const wrapperRef = useRef<HTMLDivElement | null>(null);
+
+  const activeTool = useGeoOpsStore((s) => s.activeTool);
+  const setActiveTool = useGeoOpsStore((s) => s.setActiveTool);
+
+  useClickOutside(wrapperRef, () => setOpen(false), open);
+
+  return (
+    <div className="topbar-dropdown" ref={wrapperRef}>
+      <button
+        type="button"
+        className={`topbar-btn${activeTool !== "none" ? " is-active" : ""}`}
+        onClick={() => setOpen((v) => !v)}
+      >
+        Tools: {TOOL_LABELS[activeTool]}
+      </button>
+      {open && (
+        <ul className="topbar-menu" role="menu">
+          {TOOL_ORDER.map((id) => (
+            <li key={id} role="none">
+              <button
+                type="button"
+                role="menuitem"
+                className={`topbar-menu-item${id === activeTool ? " is-active" : ""}`}
+                onClick={() => {
+                  setActiveTool(id);
+                  setOpen(false);
+                }}
+              >
+                {TOOL_LABELS[id]}
               </button>
             </li>
           ))}
@@ -71,9 +128,7 @@ export default function Topbar() {
           Project
         </button>
         <BasemapMenu />
-        <button type="button" className="topbar-btn" disabled>
-          Tools
-        </button>
+        <ToolsMenu />
         <button type="button" className="topbar-btn" disabled>
           Analysis
         </button>

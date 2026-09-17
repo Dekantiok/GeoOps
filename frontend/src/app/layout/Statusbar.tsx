@@ -12,8 +12,13 @@ function formatZoom(zoom: number): string {
 export default function Statusbar() {
   const cursorLngLat = useGeoOpsStore((s) => s.cursorLngLat);
   const zoom = useGeoOpsStore((s) => s.zoom);
+  const activeTool = useGeoOpsStore((s) => s.activeTool);
+  const measurementReadout = useGeoOpsStore((s) => s.measurement.readout);
 
   const [lng, lat] = cursorLngLat ?? [null, null];
+
+  const showMeasurement =
+    activeTool === "measure-distance" || activeTool === "measure-area";
 
   return (
     <footer className="statusbar">
@@ -33,6 +38,16 @@ export default function Statusbar() {
         <span className="status-label">CRS</span>
         <span className="status-value">EPSG:4326</span>
       </span>
+      {showMeasurement && (
+        <span className="status-item status-measurement">
+          <span className="status-label">
+            {activeTool === "measure-distance" ? "Distance" : "Area"}
+          </span>
+          <span className="status-value">
+            {measurementReadout ?? "draw on the map"}
+          </span>
+        </span>
+      )}
       <span className="status-spacer" />
     </footer>
   );

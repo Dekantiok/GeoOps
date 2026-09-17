@@ -2,7 +2,11 @@ import { create } from "zustand";
 
 export type BasemapId = "osm" | "satellite" | "topo";
 
-export type ActiveTool = "none" | "measure-distance" | "measure-area" | "draw-point";
+export type ActiveTool =
+  | "none"
+  | "measure-distance"
+  | "measure-area"
+  | "draw-point";
 
 export interface LayerDisplayState {
   visible: boolean;
@@ -14,17 +18,22 @@ export interface SelectedFeature {
   properties: Record<string, unknown>;
 }
 
+export interface MeasurementState {
+  /** Human-readable readout, e.g. "1.234 km" or "12.5 ha". */
+  readout: string | null;
+}
+
 export interface GeoOpsState {
   // Auth
   token: string | null;
   setToken: (token: string | null) => void;
 
-  // Project scope (map is bound to one project at a time)
+  // Project scope
   currentProjectId: number | null;
   currentProjectName: string | null;
   setCurrentProject: (id: number | null, name: string | null) => void;
 
-  // Layer display state keyed by layer id (e.g. "control-points")
+  // Layers
   layers: Record<string, LayerDisplayState>;
   setLayerVisible: (layerId: string, visible: boolean) => void;
   setLayerOpacity: (layerId: string, opacity: number) => void;
@@ -47,6 +56,10 @@ export interface GeoOpsState {
   // Active tool
   activeTool: ActiveTool;
   setActiveTool: (tool: ActiveTool) => void;
+
+  // Measurement readout
+  measurement: MeasurementState;
+  setMeasurementReadout: (readout: string | null) => void;
 }
 
 export const useGeoOpsStore = create<GeoOpsState>((set) => ({
@@ -112,5 +125,17 @@ export const useGeoOpsStore = create<GeoOpsState>((set) => ({
 
   // Tools
   activeTool: "none",
-  setActiveTool: (tool) => set({ activeTool: tool }),
+  setActiveTool: (tool) =>
+    set((state) => {
+      // Switching tools clears the measurement readout; the new tool
+      // starts fresh.
+      if (tool !== state.activeTool) {
+        return { activeTool: tool, measurement: { readout: null } };
+      }
+      return { activeTool: tool };
+    }),
+
+  // Measurement
+  measurement: { readout: null },
+  setMeasurementReadout: (readout) => set({ measurement: { readout } }),
 }));
