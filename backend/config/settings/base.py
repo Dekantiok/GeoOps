@@ -41,6 +41,7 @@ INSTALLED_APPS = [
     "apps.organizations",
     "apps.projects",
     "apps.surveys",
+    "apps.layers",
 ]
 
 MIDDLEWARE = [
@@ -137,3 +138,5 @@ CORS_ALLOWED_ORIGINS = [
     "http://localhost:5173",
     "http://127.0.0.1:5173",
 ]
+
+GEOOPS_UPLOAD_ROOT = os.environ.get("GEOOPS_UPLOAD_ROOT", str(BASE_DIR / "data"))
