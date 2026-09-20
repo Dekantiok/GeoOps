@@ -1,5 +1,7 @@
 import { create } from "zustand";
 
+import type { Layer } from "../types/layer";
+
 export type BasemapId = "osm" | "satellite" | "topo";
 
 export type ActiveTool =
@@ -29,6 +31,12 @@ export interface GeoOpsState {
   setToken: (token: string | null) => void;
 
   // Project scope
+  projects: import("../types/project").Project[];
+  setProjects: (projects: import("../types/project").Project[]) => void;
+
+  // Imported layers for the current project
+  importedLayers: Layer[];
+  setImportedLayers: (layers: Layer[]) => void;
   currentProjectId: number | null;
   currentProjectName: string | null;
   setCurrentProject: (id: number | null, name: string | null) => void;
@@ -68,6 +76,11 @@ export const useGeoOpsStore = create<GeoOpsState>((set) => ({
   setToken: (token) => set({ token }),
 
   // Project
+  projects: [],
+  setProjects: (projects) => set({ projects }),
+
+  importedLayers: [],
+  setImportedLayers: (importedLayers) => set({ importedLayers }),
   currentProjectId: null,
   currentProjectName: null,
   setCurrentProject: (id, name) =>

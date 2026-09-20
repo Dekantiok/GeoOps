@@ -7,6 +7,8 @@ import InspectorPanel from "./InspectorPanel";
 function reset() {
   useGeoOpsStore.setState({
     token: null,
+    projects: [],
+    importedLayers: [],
     currentProjectId: null,
     currentProjectName: null,
     layers: {},

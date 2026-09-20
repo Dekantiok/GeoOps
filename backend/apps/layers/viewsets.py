@@ -4,6 +4,7 @@ from pathlib import Path
 from django.conf import settings
 from django.db import transaction
 from rest_framework import status, viewsets
+from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.permissions import IsAuthenticated
@@ -13,9 +14,10 @@ from rest_framework.views import APIView
 from apps.organizations.models import Membership, Role
 from apps.projects.models import Project
 
-from .models import ImportJob, ImportStatus, Layer, LayerType
+from .models import ImportJob, ImportStatus, Layer, LayerFeature, LayerType
 from .permissions import get_project_or_403
 from .serializers import ImportJobSerializer, LayerSerializer
+from .serializers_geojson import LayerFeatureGeoJSONSerializer
 from .services.importer import LayerImportError, import_geojson
 from .services.upload_validation import UploadValidationError, validate_upload
 
@@ -54,6 +56,16 @@ class LayerViewSet(viewsets.ModelViewSet):
         get_project_or_403(instance.project_id, self.request.user)
         instance.delete()
 
+
+    @action(detail=True, methods=["get"])
+    def features(self, request, pk=None):
+        """
+        Return a GeoJSON FeatureCollection for this layer's features.
+        """
+        layer = self.get_object()
+        qs = LayerFeature.objects.filter(layer=layer).order_by("id")
+        serializer = LayerFeatureGeoJSONSerializer(qs, many=True)
+        return Response(serializer.data)
 
 class ImportGeoJSONView(APIView):
     """

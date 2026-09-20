@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import Map from "ol/Map";
+import OlMap from "ol/Map";
 import View from "ol/View";
 import TileLayer from "ol/layer/Tile";
 import VectorLayer from "ol/layer/Vector";
@@ -9,18 +9,21 @@ import Point from "ol/geom/Point";
 import LineString from "ol/geom/LineString";
 import Polygon from "ol/geom/Polygon";
 import Draw from "ol/interaction/Draw";
+import GeoJSON from "ol/format/GeoJSON";
 import { fromLonLat, toLonLat } from "ol/proj";
 import type { FeatureLike } from "ol/Feature";
 import { Circle as CircleStyle, Fill, Stroke, Style } from "ol/style";
 
 import { useGeoOpsStore } from "../../app/store";
-import { LAYER_IDS } from "../layers/types";
+import { LAYER_IDS, layerKey } from "../layers/types";
+import { fetchLayerFeatures } from "../../services/api";
 import type { ControlPointCollection } from "../../types/api";
 import { createBasemapLayer } from "./basemaps";
 import {
   BASE_POINT_STYLE,
   SELECTED_POINT_STYLE,
   SKETCH_POINT_STYLE,
+  importedLayerStyle,
 } from "./styles";
 import {
   toUTM32N,
@@ -42,6 +45,11 @@ const MEASURE_STYLE = new Style({
   }),
 });
 
+const GEOJSON_READER = new GeoJSON({
+  dataProjection: "EPSG:4326",
+  featureProjection: "EPSG:3857",
+});
+
 function coordsOfGeometry(geom: LineString | Polygon): number[][] {
   if (geom instanceof Polygon) {
     return geom.getCoordinates()[0];
@@ -55,7 +63,7 @@ export default function MapView({
   collection: ControlPointCollection;
 }) {
   const containerRef = useRef<HTMLDivElement | null>(null);
-  const mapRef = useRef<Map | null>(null);
+  const mapRef = useRef<OlMap | null>(null);
   const sourceRef = useRef<VectorSource | null>(null);
   const vectorLayerRef = useRef<VectorLayer<VectorSource> | null>(null);
   const basemapLayerRef = useRef<TileLayer | null>(null);
@@ -66,6 +74,12 @@ export default function MapView({
   const sketchLayerRef = useRef<VectorLayer<VectorSource> | null>(null);
   const drawInteractionRef = useRef<Draw | null>(null);
 
+  // Imported layers: one OL layer per API layer id, plus a features cache.
+  const importedOlLayersRef = useRef<Map<number, VectorLayer<VectorSource>>>(
+    new Map(),
+  );
+
+  const token = useGeoOpsStore((s) => s.token);
   const setCursorLngLat = useGeoOpsStore((s) => s.setCursorLngLat);
   const setZoom = useGeoOpsStore((s) => s.setZoom);
   const controlPointsLayer = useGeoOpsStore(
@@ -76,6 +90,7 @@ export default function MapView({
   const selectFeature = useGeoOpsStore((s) => s.selectFeature);
   const activeTool = useGeoOpsStore((s) => s.activeTool);
   const setMeasurementReadout = useGeoOpsStore((s) => s.setMeasurementReadout);
+  const importedLayers = useGeoOpsStore((s) => s.importedLayers);
 
   // ------------------------------------------------------------------
   // Create the map once.
@@ -120,7 +135,7 @@ export default function MapView({
 
     const view = new View({ center: ABUJA_CENTER, zoom: 13 });
 
-    const map = new Map({
+    const map = new OlMap({
       target: containerRef.current,
       layers: [initialBasemap, vectorLayer, measureLayer, sketchLayer],
       view,
@@ -145,7 +160,6 @@ export default function MapView({
     view.on("change:resolution", reportZoom);
     reportZoom();
 
-    // Feature selection on click. Disabled while a drawing tool is active.
     map.on("singleclick", (evt) => {
       if (useGeoOpsStore.getState().activeTool !== "none") return;
       let hit: FeatureLike | null = null;
@@ -173,6 +187,8 @@ export default function MapView({
         map.removeInteraction(drawInteractionRef.current);
         drawInteractionRef.current = null;
       }
+      importedOlLayersRef.current.forEach((layer) => map.removeLayer(layer));
+      importedOlLayersRef.current.clear();
       map.setTarget(undefined);
       mapRef.current = null;
       sourceRef.current = null;
@@ -186,7 +202,7 @@ export default function MapView({
   }, [setCursorLngLat, setZoom, selectFeature]);
 
   // ------------------------------------------------------------------
-  // Populate control point features when the collection changes.
+  // Populate control point features.
   // ------------------------------------------------------------------
   useEffect(() => {
     const source = sourceRef.current;
@@ -214,7 +230,7 @@ export default function MapView({
   }, [collection]);
 
   // ------------------------------------------------------------------
-  // Layer visibility and opacity.
+  // Control point layer visibility / opacity.
   // ------------------------------------------------------------------
   useEffect(() => {
     const layer = vectorLayerRef.current;
@@ -243,11 +259,90 @@ export default function MapView({
   }, [basemap]);
 
   // ------------------------------------------------------------------
-  // Redraw the control point layer when the selection changes.
+  // Selection redraw.
   // ------------------------------------------------------------------
   useEffect(() => {
     vectorLayerRef.current?.changed();
   }, [selectedFeature]);
+
+  // ------------------------------------------------------------------
+  // Ensure one OL layer per imported API layer, and remove stale layers.
+  // ------------------------------------------------------------------
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map) return;
+
+    const currentIds = new Set(importedLayers.map((l) => l.id));
+
+    // Remove OL layers whose API layer is gone.
+    importedOlLayersRef.current.forEach((olLayer, id) => {
+      if (!currentIds.has(id)) {
+        map.removeLayer(olLayer);
+        importedOlLayersRef.current.delete(id);
+      }
+    });
+
+    // Add OL layers for new API layers.
+    importedLayers.forEach((apiLayer) => {
+      if (importedOlLayersRef.current.has(apiLayer.id)) return;
+      const source = new VectorSource();
+      const olLayer = new VectorLayer({
+        source,
+        style: importedLayerStyle(apiLayer.id),
+      });
+      map.addLayer(olLayer);
+      importedOlLayersRef.current.set(apiLayer.id, olLayer);
+    });
+  }, [importedLayers]);
+
+  // ------------------------------------------------------------------
+  // Fetch features for visible imported layers and populate their sources.
+  // ------------------------------------------------------------------
+  useEffect(() => {
+    if (!token) return;
+
+    importedLayers.forEach((apiLayer) => {
+      const olLayer = importedOlLayersRef.current.get(apiLayer.id);
+      if (!olLayer) return;
+      const source = olLayer.getSource();
+      if (!source) return;
+      // If the source already has features, this layer has been loaded
+      // during this mount. Skip the fetch.
+      if (source.getFeatures().length > 0) return;
+
+      fetchLayerFeatures(token, apiLayer.id)
+        .then((fc) => {
+          const currentLayer = importedOlLayersRef.current.get(apiLayer.id);
+          if (!currentLayer) return;
+          const currentSource = currentLayer.getSource();
+          if (!currentSource) return;
+          if (currentSource.getFeatures().length > 0) return;
+          const features = GEOJSON_READER.readFeatures(fc) as Feature[];
+          currentSource.addFeatures(features);
+        })
+        .catch(() => {
+          // No cache to clear; a future render will retry.
+        });
+    });
+  }, [importedLayers, token]);
+
+  // ------------------------------------------------------------------
+  // Apply visibility and opacity to imported OL layers.
+  // ------------------------------------------------------------------
+  const layerStateSignature = useGeoOpsStore((s) =>
+    JSON.stringify(s.layers),
+  );
+
+  useEffect(() => {
+    importedLayers.forEach((apiLayer) => {
+      const olLayer = importedOlLayersRef.current.get(apiLayer.id);
+      if (!olLayer) return;
+      const key = layerKey(apiLayer.id);
+      const state = useGeoOpsStore.getState().layers[key];
+      olLayer.setVisible(state?.visible ?? true);
+      olLayer.setOpacity(state?.opacity ?? 1);
+    });
+  }, [importedLayers, layerStateSignature]);
 
   // ------------------------------------------------------------------
   // Draw interaction for measurement and sketch tools.
@@ -315,7 +410,7 @@ export default function MapView({
   }, [activeTool, setMeasurementReadout]);
 
   // ------------------------------------------------------------------
-  // Live measurement readout while drawing.
+  // Live measurement readout.
   // ------------------------------------------------------------------
   useEffect(() => {
     const map = mapRef.current;

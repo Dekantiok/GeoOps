@@ -1,17 +1,17 @@
 import { useState } from "react";
 
-import { login, fetchControlPoints } from "../../services/api";
-import type { ControlPointCollection } from "../../types/api";
+import { useGeoOpsStore } from "../../app/store";
+import { login, fetchProjects } from "../../services/api";
 
-export default function LoginScreen({
-  onAuthenticated,
-}: {
-  onAuthenticated: (token: string, collection: ControlPointCollection) => void;
-}) {
+export default function LoginScreen() {
   const [username, setUsername] = useState("alice");
   const [password, setPassword] = useState("alicepass1234");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+
+  const setToken = useGeoOpsStore((s) => s.setToken);
+  const setProjects = useGeoOpsStore((s) => s.setProjects);
+  const setCurrentProject = useGeoOpsStore((s) => s.setCurrentProject);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -19,8 +19,14 @@ export default function LoginScreen({
     setLoading(true);
     try {
       const access = await login(username, password);
-      const data = await fetchControlPoints(access);
-      onAuthenticated(access, data);
+      const projects = await fetchProjects(access);
+      const first = projects[0] ?? null;
+
+      setToken(access);
+      setProjects(projects);
+      if (first) {
+        setCurrentProject(first.id, first.name);
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Unknown error");
     } finally {
@@ -32,7 +38,7 @@ export default function LoginScreen({
     <div className="login-screen">
       <form className="login-form" onSubmit={handleSubmit}>
         <h1>GeoOps</h1>
-        <p className="subtitle">Sign in to view control points</p>
+        <p className="subtitle">Sign in to view projects</p>
         <label>
           Username
           <input

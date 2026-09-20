@@ -1,4 +1,6 @@
 import type { ControlPointCollection } from "../types/api";
+import type { Layer, LayerFeatureCollection } from "../types/layer";
+import type { Project } from "../types/project";
 
 const API_BASE = "http://localhost:8000";
 
@@ -23,6 +25,70 @@ export async function fetchControlPoints(
   });
   if (!res.ok) {
     throw new Error(`Failed to load control points: ${res.status}`);
+  }
+  return res.json();
+}
+
+export async function fetchProjects(token: string): Promise<Project[]> {
+  const res = await fetch(`${API_BASE}/api/v1/projects/`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (!res.ok) {
+    throw new Error(`Failed to load projects: ${res.status}`);
+  }
+  return res.json();
+}
+
+export async function importGeoJSON(
+  token: string,
+  projectId: number,
+  name: string,
+  file: File,
+): Promise<unknown> {
+  const form = new FormData();
+  form.append("project", String(projectId));
+  form.append("name", name);
+  form.append("file", file);
+
+  const res = await fetch(`${API_BASE}/api/v1/layers/import/`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}` },
+    body: form,
+  });
+
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const message =
+      typeof body === "object" && body !== null
+        ? JSON.stringify(body)
+        : `Import failed: ${res.status}`;
+    throw new Error(message);
+  }
+  return body;
+}
+
+export async function fetchLayers(
+  token: string,
+  projectId: number,
+): Promise<Layer[]> {
+  const res = await fetch(`${API_BASE}/api/v1/layers/?project=${projectId}`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (!res.ok) {
+    throw new Error(`Failed to load layers: ${res.status}`);
+  }
+  return res.json();
+}
+
+export async function fetchLayerFeatures(
+  token: string,
+  layerId: number,
+): Promise<LayerFeatureCollection> {
+  const res = await fetch(`${API_BASE}/api/v1/layers/${layerId}/features/`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (!res.ok) {
+    throw new Error(`Failed to load layer features: ${res.status}`);
   }
   return res.json();
 }

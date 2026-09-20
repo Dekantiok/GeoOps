@@ -5,6 +5,8 @@ import { useGeoOpsStore } from "./store";
 function resetStore() {
   useGeoOpsStore.setState({
     token: null,
+    projects: [],
+    importedLayers: [],
     currentProjectId: null,
     currentProjectName: null,
     layers: {},
