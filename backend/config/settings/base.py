@@ -42,6 +42,7 @@ INSTALLED_APPS = [
     "apps.projects",
     "apps.surveys",
     "apps.layers",
+    "apps.assets",
 ]
 
 MIDDLEWARE = [
@@ -140,3 +141,6 @@ CORS_ALLOWED_ORIGINS = [
 ]
 
 GEOOPS_UPLOAD_ROOT = os.environ.get("GEOOPS_UPLOAD_ROOT", str(BASE_DIR / "data"))
+
+MEDIA_URL = "media/"
+MEDIA_ROOT = os.path.join(GEOOPS_UPLOAD_ROOT, "media")
