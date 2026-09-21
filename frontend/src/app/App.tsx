@@ -4,7 +4,7 @@ import LoginScreen from "../features/auth/LoginScreen";
 import LayersPanel from "../features/layers/LayersPanel";
 import InspectorPanel from "../features/map/InspectorPanel";
 import MapView from "../features/map/MapView";
-import { fetchControlPoints, fetchLayers } from "../services/api";
+import { fetchAssets, fetchControlPoints, fetchLayers } from "../services/api";
 import type { ControlPointCollection } from "../types/api";
 import Topbar from "./layout/Topbar";
 import Statusbar from "./layout/Statusbar";
@@ -16,6 +16,8 @@ export default function App() {
   const currentProjectId = useGeoOpsStore((s) => s.currentProjectId);
   const currentProjectName = useGeoOpsStore((s) => s.currentProjectName);
   const setImportedLayers = useGeoOpsStore((s) => s.setImportedLayers);
+  const setAssets = useGeoOpsStore((s) => s.setAssets);
+  const assetFilters = useGeoOpsStore((s) => s.assetFilters);
 
   const [collection, setCollection] = useState<ControlPointCollection | null>(null);
   const [loading, setLoading] = useState(false);
@@ -28,10 +30,15 @@ export default function App() {
     Promise.all([
       fetchControlPoints(token),
       fetchLayers(token, currentProjectId),
+      fetchAssets(token, currentProjectId, {
+        assetType: assetFilters.assetType ?? undefined,
+        condition: assetFilters.condition ?? undefined,
+      }),
     ])
-      .then(([points, layers]) => {
+      .then(([points, layers, assets]) => {
         setCollection(points);
         setImportedLayers(layers);
+        setAssets(assets);
       })
       .catch((err) => {
         setError(err instanceof Error ? err.message : "Unknown error");
@@ -39,7 +46,7 @@ export default function App() {
       .finally(() => {
         setLoading(false);
       });
-  }, [token, currentProjectId, setImportedLayers]);
+  }, [token, currentProjectId, setImportedLayers, setAssets, assetFilters]);
 
   useEffect(() => {
     loadAll();

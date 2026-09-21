@@ -1,5 +1,6 @@
 import { create } from "zustand";
 
+import type { AssetCollection, AssetCondition, AssetType } from "../types/asset";
 import type { Layer } from "../types/layer";
 
 export type BasemapId = "osm" | "satellite" | "topo";
@@ -37,6 +38,12 @@ export interface GeoOpsState {
   // Imported layers for the current project
   importedLayers: Layer[];
   setImportedLayers: (layers: Layer[]) => void;
+
+  // Assets
+  assets: AssetCollection | null;
+  setAssets: (assets: AssetCollection | null) => void;
+  assetFilters: { assetType: AssetType | null; condition: AssetCondition | null };
+  setAssetFilters: (filters: { assetType: AssetType | null; condition: AssetCondition | null }) => void;
   currentProjectId: number | null;
   currentProjectName: string | null;
   setCurrentProject: (id: number | null, name: string | null) => void;
@@ -81,6 +88,11 @@ export const useGeoOpsStore = create<GeoOpsState>((set) => ({
 
   importedLayers: [],
   setImportedLayers: (importedLayers) => set({ importedLayers }),
+
+  assets: null,
+  setAssets: (assets) => set({ assets }),
+  assetFilters: { assetType: null, condition: null },
+  setAssetFilters: (assetFilters) => set({ assetFilters }),
   currentProjectId: null,
   currentProjectName: null,
   setCurrentProject: (id, name) =>

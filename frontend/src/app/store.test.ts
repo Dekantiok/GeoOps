@@ -7,6 +7,8 @@ function resetStore() {
     token: null,
     projects: [],
     importedLayers: [],
+    assets: null,
+    assetFilters: { assetType: null, condition: null },
     currentProjectId: null,
     currentProjectName: null,
     layers: {},

@@ -1,4 +1,5 @@
 import type { ControlPointCollection } from "../types/api";
+import type { AssetCollection, AssetCondition, AssetType } from "../types/asset";
 import type { Layer, LayerFeatureCollection } from "../types/layer";
 import type { Project } from "../types/project";
 
@@ -91,4 +92,51 @@ export async function fetchLayerFeatures(
     throw new Error(`Failed to load layer features: ${res.status}`);
   }
   return res.json();
+}
+
+export async function fetchAssets(
+  token: string,
+  projectId: number,
+  filters?: { assetType?: AssetType; condition?: AssetCondition },
+): Promise<AssetCollection> {
+  const params = new URLSearchParams({ project: String(projectId) });
+  if (filters?.assetType) params.set("asset_type", filters.assetType);
+  if (filters?.condition) params.set("condition", filters.condition);
+
+  const res = await fetch(`${API_BASE}/api/v1/assets/?${params.toString()}`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (!res.ok) {
+    throw new Error(`Failed to load assets: ${res.status}`);
+  }
+  return res.json();
+}
+
+export interface CreateAssetInput {
+  project: number;
+  asset_type: AssetType;
+  asset_code: string;
+  name: string;
+  description?: string;
+  geometry: { type: string; coordinates: unknown };
+  condition: AssetCondition;
+  owner?: string;
+}
+
+export async function createAsset(
+  token: string,
+  input: CreateAssetInput,
+): Promise<void> {
+  const res = await fetch(`${API_BASE}/api/v1/assets/`, {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${token}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(input),
+  });
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({}));
+    throw new Error(JSON.stringify(body));
+  }
 }

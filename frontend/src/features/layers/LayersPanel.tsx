@@ -11,6 +11,8 @@ export default function LayersPanel({
 }) {
   const controlPoints = useGeoOpsStore((s) => s.layers[LAYER_IDS.CONTROL_POINTS]);
   const importedLayers = useGeoOpsStore((s) => s.importedLayers);
+  const assetsState = useGeoOpsStore((s) => s.layers[LAYER_IDS.ASSETS]);
+  const assets = useGeoOpsStore((s) => s.assets);
   const ensureLayer = useGeoOpsStore((s) => s.ensureLayer);
   const setLayerVisible = useGeoOpsStore((s) => s.setLayerVisible);
   const setLayerOpacity = useGeoOpsStore((s) => s.setLayerOpacity);
@@ -19,7 +21,12 @@ export default function LayersPanel({
 
   useEffect(() => {
     ensureLayer(LAYER_IDS.CONTROL_POINTS, { visible: true, opacity: 1 });
+    ensureLayer(LAYER_IDS.ASSETS, { visible: true, opacity: 1 });
   }, [ensureLayer]);
+
+  const assetsVisible = assetsState?.visible ?? true;
+  const assetsOpacity = assetsState?.opacity ?? 1;
+  const assetCount = assets?.features.length ?? 0;
 
   const cpVisible = controlPoints?.visible ?? true;
   const cpOpacity = controlPoints?.opacity ?? 1;
@@ -68,6 +75,40 @@ export default function LayersPanel({
             />
             <span className="layer-opacity-value">
               {Math.round(cpOpacity * 100)}%
+            </span>
+          </div>
+        </div>
+
+        {/* Assets */}
+        <div className="layer-block">
+          <div className="layer-row">
+            <label className="layer-label">
+              <input
+                type="checkbox"
+                checked={assetsVisible}
+                onChange={(e) =>
+                  setLayerVisible(LAYER_IDS.ASSETS, e.target.checked)
+                }
+              />
+              <span className="layer-name">Assets</span>
+              <span className="layer-count">{assetCount}</span>
+            </label>
+          </div>
+          <div className="layer-opacity">
+            <span className="layer-opacity-label">Opacity</span>
+            <input
+              type="range"
+              min={0}
+              max={1}
+              step={0.05}
+              value={assetsOpacity}
+              onChange={(e) =>
+                setLayerOpacity(LAYER_IDS.ASSETS, Number(e.target.value))
+              }
+              aria-label="Assets opacity"
+            />
+            <span className="layer-opacity-value">
+              {Math.round(assetsOpacity * 100)}%
             </span>
           </div>
         </div>

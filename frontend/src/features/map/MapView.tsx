@@ -24,6 +24,7 @@ import {
   SELECTED_POINT_STYLE,
   SKETCH_POINT_STYLE,
   importedLayerStyle,
+  assetStyle,
 } from "./styles";
 import {
   toUTM32N,
@@ -73,6 +74,7 @@ export default function MapView({
   const sketchSourceRef = useRef<VectorSource | null>(null);
   const sketchLayerRef = useRef<VectorLayer<VectorSource> | null>(null);
   const drawInteractionRef = useRef<Draw | null>(null);
+  const assetsLayerRef = useRef<VectorLayer<VectorSource> | null>(null);
 
   // Imported layers: one OL layer per API layer id, plus a features cache.
   const importedOlLayersRef = useRef<Map<number, VectorLayer<VectorSource>>>(
@@ -85,12 +87,14 @@ export default function MapView({
   const controlPointsLayer = useGeoOpsStore(
     (s) => s.layers[LAYER_IDS.CONTROL_POINTS],
   );
+  const assetsLayerState = useGeoOpsStore((s) => s.layers[LAYER_IDS.ASSETS]);
   const basemap = useGeoOpsStore((s) => s.basemap);
   const selectedFeature = useGeoOpsStore((s) => s.selectedFeature);
   const selectFeature = useGeoOpsStore((s) => s.selectFeature);
   const activeTool = useGeoOpsStore((s) => s.activeTool);
   const setMeasurementReadout = useGeoOpsStore((s) => s.setMeasurementReadout);
   const importedLayers = useGeoOpsStore((s) => s.importedLayers);
+  const assets = useGeoOpsStore((s) => s.assets);
 
   // ------------------------------------------------------------------
   // Create the map once.
@@ -128,6 +132,17 @@ export default function MapView({
     });
     sketchLayerRef.current = sketchLayer;
 
+    const assetsSource = new VectorSource();
+    const assetsLayer = new VectorLayer({
+      source: assetsSource,
+      style: (feature: FeatureLike) => {
+        const condition =
+          (feature.get("condition") as string | undefined) ?? "good";
+        return assetStyle(condition)(feature);
+      },
+    });
+    assetsLayerRef.current = assetsLayer;
+
     const initialBasemap = createBasemapLayer(
       useGeoOpsStore.getState().basemap,
     );
@@ -137,7 +152,7 @@ export default function MapView({
 
     const map = new OlMap({
       target: containerRef.current,
-      layers: [initialBasemap, vectorLayer, measureLayer, sketchLayer],
+      layers: [initialBasemap, assetsLayer, vectorLayer, measureLayer, sketchLayer],
       view,
     });
 
@@ -198,6 +213,7 @@ export default function MapView({
       measureLayerRef.current = null;
       sketchSourceRef.current = null;
       sketchLayerRef.current = null;
+      assetsLayerRef.current = null;
     };
   }, [setCursorLngLat, setZoom, selectFeature]);
 
@@ -238,6 +254,16 @@ export default function MapView({
     layer.setVisible(controlPointsLayer?.visible ?? true);
     layer.setOpacity(controlPointsLayer?.opacity ?? 1);
   }, [controlPointsLayer]);
+
+  // ------------------------------------------------------------------
+  // Asset layer visibility / opacity.
+  // ------------------------------------------------------------------
+  useEffect(() => {
+    const layer = assetsLayerRef.current;
+    if (!layer) return;
+    layer.setVisible(assetsLayerState?.visible ?? true);
+    layer.setOpacity(assetsLayerState?.opacity ?? 1);
+  }, [assetsLayerState]);
 
   // ------------------------------------------------------------------
   // Basemap swap.
@@ -343,6 +369,29 @@ export default function MapView({
       olLayer.setOpacity(state?.opacity ?? 1);
     });
   }, [importedLayers, layerStateSignature]);
+
+  // ------------------------------------------------------------------
+  // Populate the asset layer from the store.
+  // ------------------------------------------------------------------
+  useEffect(() => {
+    const layer = assetsLayerRef.current;
+    if (!layer) return;
+    const source = layer.getSource();
+    if (!source) return;
+
+    source.clear();
+    if (!assets) return;
+
+    const features = new GeoJSON({
+      dataProjection: "EPSG:4326",
+      featureProjection: "EPSG:3857",
+    }).readFeatures(assets) as Feature[];
+    features.forEach((f, idx) => {
+      const src = assets.features[idx];
+      f.setProperties({ ...f.getProperties(), condition: src.properties.condition });
+    });
+    source.addFeatures(features);
+  }, [assets]);
 
   // ------------------------------------------------------------------
   // Draw interaction for measurement and sketch tools.

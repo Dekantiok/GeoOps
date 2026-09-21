@@ -75,3 +75,41 @@ export function importedLayerStyle(layerId: number): (feature: any) => Style {
     });
   };
 }
+
+// Condition-based colors for assets, from CONDITION_COLORS.
+export function assetStyle(condition: string): (feature: any) => Style {
+  const colors: Record<string, string> = {
+    excellent: "#16a34a",
+    good: "#65a30d",
+    fair: "#ca8a04",
+    poor: "#ea580c",
+    critical: "#dc2626",
+  };
+  const color = colors[condition] ?? "#64748b";
+
+  return (feature) => {
+    const geom = feature.getGeometry();
+    const type = geom?.getType() ?? "Point";
+
+    if (type === "Point" || type === "MultiPoint") {
+      return new Style({
+        image: new CircleStyle({
+          radius: 6,
+          fill: new Fill({ color }),
+          stroke: new Stroke({ color: "#ffffff", width: 2 }),
+        }),
+      });
+    }
+
+    if (type === "LineString" || type === "MultiLineString") {
+      return new Style({
+        stroke: new Stroke({ color, width: 3 }),
+      });
+    }
+
+    return new Style({
+      stroke: new Stroke({ color, width: 2 }),
+      fill: new Fill({ color: color + "33" }),
+    });
+  };
+}
