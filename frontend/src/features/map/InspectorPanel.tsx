@@ -8,6 +8,7 @@ import {
   type AssetCondition,
   type AssetType,
 } from "../../types/asset";
+import AssetPhotos from "../assets/AssetPhotos";
 
 const CP_FIELD_ORDER = [
   "code",
@@ -278,6 +279,9 @@ export default function InspectorPanel({ onChanged }: { onChanged: () => void })
                     {deleting ? "Deleting…" : "Delete"}
                   </button>
                 </div>
+                {!editing && (
+                  <AssetPhotos assetId={selectedFeature.id} onChanged={onChanged} />
+                )}
               </>
             )}
           </>

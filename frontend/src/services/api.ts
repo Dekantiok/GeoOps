@@ -179,3 +179,62 @@ export async function deleteAsset(token: string, id: number): Promise<void> {
     throw new Error(JSON.stringify(body));
   }
 }
+
+export interface AssetPhoto {
+  id: string;
+  image_url: string;
+  caption: string;
+  kind: string;
+}
+
+export async function fetchAssetPhotos(
+  token: string,
+  assetId: number,
+): Promise<AssetPhoto[]> {
+  const res = await fetch(`${API_BASE}/api/v1/assets/${assetId}/photos/`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (!res.ok) {
+    throw new Error(`Failed to load photos: ${res.status}`);
+  }
+  return res.json();
+}
+
+export async function uploadAssetPhoto(
+  token: string,
+  assetId: number,
+  file: File,
+  caption?: string,
+): Promise<AssetPhoto> {
+  const form = new FormData();
+  form.append("image", file);
+  if (caption) form.append("caption", caption);
+  const res = await fetch(`${API_BASE}/api/v1/assets/${assetId}/photos/`, {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}` },
+    body: form,
+  });
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({}));
+    throw new Error(JSON.stringify(body));
+  }
+  return res.json();
+}
+
+export async function deleteAssetPhoto(
+  token: string,
+  assetId: number,
+  photoId: string,
+): Promise<void> {
+  const res = await fetch(
+    `${API_BASE}/api/v1/assets/${assetId}/photos/${photoId}/`,
+    {
+      method: "DELETE",
+      headers: { Authorization: `Bearer ${token}` },
+    },
+  );
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({}));
+    throw new Error(JSON.stringify(body));
+  }
+}
