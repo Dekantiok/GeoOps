@@ -68,7 +68,7 @@ export default function App() {
         )}
         {error && <div className="map-placeholder error">{error}</div>}
       </main>
-      <InspectorPanel />
+      <InspectorPanel onChanged={loadAll} />
       <CreateAssetDialog onCreated={loadAll} />
       <Statusbar />
       {currentProjectName && (

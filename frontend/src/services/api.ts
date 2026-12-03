@@ -140,3 +140,42 @@ export async function createAsset(
     throw new Error(JSON.stringify(body));
   }
 }
+
+export interface UpdateAssetInput {
+  asset_type?: AssetType;
+  asset_code?: string;
+  name?: string;
+  description?: string;
+  condition?: AssetCondition;
+  owner?: string;
+}
+
+export async function updateAsset(
+  token: string,
+  id: number,
+  input: UpdateAssetInput,
+): Promise<void> {
+  const res = await fetch(`${API_BASE}/api/v1/assets/${id}/`, {
+    method: "PATCH",
+    headers: {
+      Authorization: `Bearer ${token}`,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(input),
+  });
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({}));
+    throw new Error(JSON.stringify(body));
+  }
+}
+
+export async function deleteAsset(token: string, id: number): Promise<void> {
+  const res = await fetch(`${API_BASE}/api/v1/assets/${id}/`, {
+    method: "DELETE",
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (!res.ok) {
+    const body = await res.json().catch(() => ({}));
+    throw new Error(JSON.stringify(body));
+  }
+}

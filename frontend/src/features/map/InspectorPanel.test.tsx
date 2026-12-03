@@ -1,12 +1,13 @@
-import { render, screen } from "@testing-library/react";
-import { beforeEach, describe, expect, it } from "vitest";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { useGeoOpsStore } from "../../app/store";
+import * as api from "../../services/api";
 import InspectorPanel from "./InspectorPanel";
 
 function reset() {
   useGeoOpsStore.setState({
-    token: null,
+    token: "test-token",
     projects: [],
     importedLayers: [],
     assets: null,
@@ -25,16 +26,19 @@ function reset() {
 }
 
 describe("InspectorPanel", () => {
-  beforeEach(reset);
+  beforeEach(() => {
+    reset();
+    vi.restoreAllMocks();
+  });
 
   it("shows the empty state when nothing is selected", () => {
-    render(<InspectorPanel />);
+    render(<InspectorPanel onChanged={() => {}} />);
     expect(
       screen.getByText("Select a feature on the map."),
     ).toBeInTheDocument();
   });
 
-  it("renders the selected feature's attributes", () => {
+  it("renders the selected control point attributes", () => {
     useGeoOpsStore.getState().selectFeature({
       id: 42,
       properties: {
@@ -47,7 +51,7 @@ describe("InspectorPanel", () => {
       },
     });
 
-    render(<InspectorPanel />);
+    render(<InspectorPanel onChanged={() => {}} />);
 
     expect(screen.getByText("CP-001")).toBeInTheDocument();
     expect(screen.getByText("Aso Rock")).toBeInTheDocument();
@@ -67,10 +71,74 @@ describe("InspectorPanel", () => {
       },
     });
 
-    render(<InspectorPanel />);
+    render(<InspectorPanel onChanged={() => {}} />);
 
     const dashes = screen.getAllByText("—");
-    // Empty description and null elevation -> two em dashes.
     expect(dashes.length).toBeGreaterThanOrEqual(2);
+  });
+
+  it("renders asset attributes with edit and delete actions", () => {
+    useGeoOpsStore.getState().selectFeature({
+      id: 7,
+      properties: {
+        asset_code: "RD-001",
+        name: "Test Road",
+        asset_type: "road",
+        condition: "poor",
+        owner: "AMMC",
+        description: "Paved",
+      },
+    });
+
+    render(<InspectorPanel onChanged={() => {}} />);
+
+    expect(screen.getByText("RD-001")).toBeInTheDocument();
+    expect(screen.getByText("Test Road")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Edit" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Delete" })).toBeInTheDocument();
+  });
+
+  it("saves asset edits through the API", async () => {
+    const spy = vi.spyOn(api, "updateAsset").mockResolvedValue(undefined);
+    const onChanged = vi.fn();
+    useGeoOpsStore.getState().selectFeature({
+      id: 7,
+      properties: {
+        asset_code: "RD-001",
+        name: "Test Road",
+        asset_type: "road",
+        condition: "poor",
+        owner: "AMMC",
+        description: "Paved",
+      },
+    });
+
+    render(<InspectorPanel onChanged={onChanged} />);
+    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    await waitFor(() => expect(spy).toHaveBeenCalledTimes(1));
+    expect(spy).toHaveBeenCalledWith("test-token", 7, expect.objectContaining({
+      asset_code: "RD-001",
+      name: "Test Road",
+    }));
+    expect(onChanged).toHaveBeenCalledTimes(1);
+  });
+
+  it("deletes the asset after confirm", async () => {
+    const spy = vi.spyOn(api, "deleteAsset").mockResolvedValue(undefined);
+    const onChanged = vi.fn();
+    vi.spyOn(window, "confirm").mockReturnValue(true);
+    useGeoOpsStore.getState().selectFeature({
+      id: 7,
+      properties: { asset_code: "RD-001", name: "Test Road" },
+    });
+
+    render(<InspectorPanel onChanged={onChanged} />);
+    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+
+    await waitFor(() => expect(spy).toHaveBeenCalledWith("test-token", 7));
+    expect(useGeoOpsStore.getState().selectedFeature).toBeNull();
+    expect(onChanged).toHaveBeenCalledTimes(1);
   });
 });
