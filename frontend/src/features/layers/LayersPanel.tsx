@@ -1,6 +1,12 @@
 import { useEffect, useState } from "react";
 
 import { useGeoOpsStore } from "../../app/store";
+import {
+  ASSET_TYPE_LABELS,
+  CONDITION_LABELS,
+  type AssetCondition,
+  type AssetType,
+} from "../../types/asset";
 import ImportLayerDialog from "./ImportLayerDialog";
 import { LAYER_IDS, layerKey } from "./types";
 
@@ -27,6 +33,8 @@ export default function LayersPanel({
   const assetsVisible = assetsState?.visible ?? true;
   const assetsOpacity = assetsState?.opacity ?? 1;
   const assetCount = assets?.features.length ?? 0;
+  const assetFilters = useGeoOpsStore((s) => s.assetFilters);
+  const setAssetFilters = useGeoOpsStore((s) => s.setAssetFilters);
 
   const cpVisible = controlPoints?.visible ?? true;
   const cpOpacity = controlPoints?.opacity ?? 1;
@@ -110,6 +118,48 @@ export default function LayersPanel({
             <span className="layer-opacity-value">
               {Math.round(assetsOpacity * 100)}%
             </span>
+          </div>
+          <div className="layer-filters">
+            <label className="layer-filter">
+              <span>Type</span>
+              <select
+                value={assetFilters.assetType ?? ""}
+                onChange={(e) =>
+                  setAssetFilters({
+                    ...assetFilters,
+                    assetType: (e.target.value || null) as AssetType | null,
+                  })
+                }
+                aria-label="Filter assets by type"
+              >
+                <option value="">All</option>
+                {(Object.keys(ASSET_TYPE_LABELS) as AssetType[]).map((t) => (
+                  <option key={t} value={t}>
+                    {ASSET_TYPE_LABELS[t]}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="layer-filter">
+              <span>Condition</span>
+              <select
+                value={assetFilters.condition ?? ""}
+                onChange={(e) =>
+                  setAssetFilters({
+                    ...assetFilters,
+                    condition: (e.target.value || null) as AssetCondition | null,
+                  })
+                }
+                aria-label="Filter assets by condition"
+              >
+                <option value="">All</option>
+                {(Object.keys(CONDITION_LABELS) as AssetCondition[]).map((c) => (
+                  <option key={c} value={c}>
+                    {CONDITION_LABELS[c]}
+                  </option>
+                ))}
+              </select>
+            </label>
           </div>
         </div>
 
