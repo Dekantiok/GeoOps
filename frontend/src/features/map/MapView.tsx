@@ -93,6 +93,7 @@ export default function MapView({
   const selectFeature = useGeoOpsStore((s) => s.selectFeature);
   const activeTool = useGeoOpsStore((s) => s.activeTool);
   const setMeasurementReadout = useGeoOpsStore((s) => s.setMeasurementReadout);
+  const setPendingAssetCoordinates = useGeoOpsStore((s) => s.setPendingAssetCoordinates);
   const importedLayers = useGeoOpsStore((s) => s.importedLayers);
   const assets = useGeoOpsStore((s) => s.assets);
 
@@ -176,7 +177,14 @@ export default function MapView({
     reportZoom();
 
     map.on("singleclick", (evt) => {
-      if (useGeoOpsStore.getState().activeTool !== "none") return;
+      const tool = useGeoOpsStore.getState().activeTool;
+      if (tool === "create-asset") {
+        const [lng, lat] = toLonLat(evt.coordinate);
+        setPendingAssetCoordinates([lng, lat]);
+        return;
+      }
+      if (tool !== "none") return;
+
       let hit: FeatureLike | null = null;
       map.forEachFeatureAtPixel(evt.pixel, (feature) => {
         hit = feature;
@@ -215,7 +223,7 @@ export default function MapView({
       sketchLayerRef.current = null;
       assetsLayerRef.current = null;
     };
-  }, [setCursorLngLat, setZoom, selectFeature]);
+  }, [setCursorLngLat, setZoom, selectFeature, setPendingAssetCoordinates]);
 
   // ------------------------------------------------------------------
   // Populate control point features.
@@ -410,7 +418,7 @@ export default function MapView({
     sketchSource.clear();
     setMeasurementReadout(null);
 
-    if (activeTool === "none") return;
+    if (activeTool === "none" || activeTool === "create-asset") return;
 
     const type =
       activeTool === "measure-distance"

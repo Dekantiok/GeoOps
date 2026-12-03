@@ -9,6 +9,7 @@ function resetStore() {
     importedLayers: [],
     assets: null,
     assetFilters: { assetType: null, condition: null },
+    pendingAssetCoordinates: null,
     currentProjectId: null,
     currentProjectName: null,
     layers: {},

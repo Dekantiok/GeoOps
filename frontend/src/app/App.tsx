@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 
 import LoginScreen from "../features/auth/LoginScreen";
+import CreateAssetDialog from "../features/assets/CreateAssetDialog";
 import LayersPanel from "../features/layers/LayersPanel";
 import InspectorPanel from "../features/map/InspectorPanel";
 import MapView from "../features/map/MapView";
@@ -68,6 +69,7 @@ export default function App() {
         {error && <div className="map-placeholder error">{error}</div>}
       </main>
       <InspectorPanel />
+      <CreateAssetDialog onCreated={loadAll} />
       <Statusbar />
       {currentProjectName && (
         <div className="project-indicator" title="Current project">

@@ -9,7 +9,8 @@ export type ActiveTool =
   | "none"
   | "measure-distance"
   | "measure-area"
-  | "draw-point";
+  | "draw-point"
+  | "create-asset";
 
 export interface LayerDisplayState {
   visible: boolean;
@@ -44,6 +45,8 @@ export interface GeoOpsState {
   setAssets: (assets: AssetCollection | null) => void;
   assetFilters: { assetType: AssetType | null; condition: AssetCondition | null };
   setAssetFilters: (filters: { assetType: AssetType | null; condition: AssetCondition | null }) => void;
+  pendingAssetCoordinates: [number, number] | null;
+  setPendingAssetCoordinates: (coords: [number, number] | null) => void;
   currentProjectId: number | null;
   currentProjectName: string | null;
   setCurrentProject: (id: number | null, name: string | null) => void;
@@ -93,6 +96,8 @@ export const useGeoOpsStore = create<GeoOpsState>((set) => ({
   setAssets: (assets) => set({ assets }),
   assetFilters: { assetType: null, condition: null },
   setAssetFilters: (assetFilters) => set({ assetFilters }),
+  pendingAssetCoordinates: null,
+  setPendingAssetCoordinates: (pendingAssetCoordinates) => set({ pendingAssetCoordinates }),
   currentProjectId: null,
   currentProjectName: null,
   setCurrentProject: (id, name) =>

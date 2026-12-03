@@ -67,6 +67,7 @@ const TOOL_LABELS: Record<ActiveTool, string> = {
   "measure-distance": "Measure distance",
   "measure-area": "Measure area",
   "draw-point": "Draw point",
+  "create-asset": "Create asset",
 };
 
 const TOOL_ORDER: ActiveTool[] = [
@@ -74,6 +75,7 @@ const TOOL_ORDER: ActiveTool[] = [
   "measure-distance",
   "measure-area",
   "draw-point",
+  "create-asset",
 ];
 
 function ToolsMenu() {
